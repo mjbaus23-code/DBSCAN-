@@ -1,0 +1,75 @@
+import pandas as pd
+import numpy as np
+from sklearn.cluster import DBSCAN
+import matplotlib.pyplot as plt
+
+
+data = pd.read_excel("GC_values.xlsx", header=None)
+df = data.values
+ID = df[:, 0]
+
+demand = np.zeros((365, 48))
+from sklearn.preprocessing import MinMaxScaler
+
+j = 0
+centre_all = np.zeros((0,48), float)
+labels_all = np.zeros((0), float)
+count=0
+demand=np.zeros((365,48))
+for k in range(0,300):
+    for i in range(2, len(ID)):
+        if ID[i] == k+1:
+        
+            demand[ j, :] = df[i, 5:53]
+            if i<len(ID)-1:
+                if ID[i+1] == k+1: 
+                    j=j+1
+                else :
+                    days = j
+                    j= 0
+                    scaler= MinMaxScaler()
+                    fitdata=scaler.fit(demand)
+                    scaledata=scaler.transform(demand)
+                    clustering = DBSCAN(eps=1.2, min_samples=3).fit(scaledata)
+                    labels = clustering.labels_
+                    unique_labels =np.unique(labels)
+                    labels_all = np.append(labels_all, [len(unique_labels)], axis=0) 
+                    count = count+1
+                    demand=np.zeros((365,48))
+                    for label in unique_labels:
+                        cluster_days = scaledata[labels == label]
+                        avg_profile = cluster_days.mean(axis=0)
+                        centre_all = np.append(centre_all,[avg_profile], axis=0)
+
+plt.xlabel("Time interval in 30 mins")
+plt.ylabel("Average Cluster Demand (kWh)")
+plt.title("DBSCAN Cluster Profiles")
+
+for label in unique_labels:
+    cluster_days = scaledata[labels == label]
+    avg_profile = cluster_days.mean(axis=0)
+    plt.plot(avg_profile, label=f"Cluster {label+1}")
+
+plt.legend()
+plt.show()
+
+clustering_2 = DBSCAN(eps=1.505, min_samples=5).fit(centre_all)
+labels_2 = clustering_2.labels_
+unique_labels_2 =np.unique(labels_2)
+from sklearn.metrics import silhouette_score 
+ss = silhouette_score(centre_all, labels_2) 
+from sklearn.metrics import calinski_harabasz_score 
+ch = calinski_harabasz_score(centre_all, labels_2)
+
+
+plt.xlabel("Time interval in 30 mins")
+plt.ylabel("NORMALIZED DEMAND")
+plt.title("DBSCAN Cluster Profiles")
+
+for label in unique_labels_2:
+    cluster_days = centre_all[labels_2 == label]
+    avg_profile_2 = cluster_days.mean(axis=0)
+    plt.plot(avg_profile_2, label=f"Cluster {label+1}")
+
+plt.legend()
+plt.show()
